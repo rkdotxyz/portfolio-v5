@@ -72,7 +72,7 @@ const LINES: TransitLine[] = [
     code: "M3",
     name: "Physical",
     style: "grey",
-    items: ["midi-controller", "light-painting", "gesture-bloom", PLANET, HEART, "cad", "pen-plotter"],
+    items: ["light-painting", "midi-controller", "projection-car", PLANET, HEART, "cad", "pen-plotter"],
   },
 
   // ---- Rail: engineering ---------------------------------------------------
@@ -84,8 +84,9 @@ const LINES: TransitLine[] = [
     style: "ticks",
     items: [
       "language-of-gen-z",
-      "framer-components",
       "mapbox",
+      "framer-components",
+      "pixel-art-generator",
       "claude-video",
       "lenscribe",
       "project-explorer",
@@ -104,7 +105,7 @@ const LINES: TransitLine[] = [
     code: "R2",
     name: "Electronics",
     style: "dashdot",
-    items: [HEART, "oled-art", "oled-hej", "led-matrix", "light-plot"],
+    items: [HEART, "led-matrix", "gesture-bloom", "light-plot"],
   },
 
   // ---- Tram: light & projection --------------------------------------------
@@ -114,7 +115,19 @@ const LINES: TransitLine[] = [
     code: "T1",
     name: "Light & LEDs",
     style: "dashed",
-    items: [SNAKE, "audio-reactive", "led-mapping", "lightscape-plants", "live-camera-led"],
+    items: [
+      SNAKE,
+      "audio-reactive",
+      "led-mapping",
+      "lightscape-plants",
+      "live-camera-led",
+      "oled-art",
+      "uv-maze",
+      "pixel-art-generator",
+      "lightscape-steal",
+      "oled-hej",
+      "light-painting",
+    ],
   },
   {
     id: "T2",
@@ -122,7 +135,7 @@ const LINES: TransitLine[] = [
     code: "T2",
     name: "Projection",
     style: "dotted",
-    items: [PLANET, "projection-mapping", "conclave", "projection-ttt", "coral-dreams", "projection-car"],
+    items: [PLANET, "projection-mapping", "conclave", "projection-ttt", "coral-dreams"],
   },
 
   // ---- Ferry: media & print ------------------------------------------------
@@ -140,7 +153,7 @@ const LINES: TransitLine[] = [
     code: "F2",
     name: "Print & plot",
     style: "thindash",
-    items: ["pattern-creator", "stratosplash", "typography", "ascii-plots", "data-art", "lightscape-steal", "uv-maze", "pen-plotter", "light-plot"],
+    items: ["pattern-creator", "stratosplash", "ascii-plots", "typography", "data-art", "pen-plotter", "light-plot"],
   },
   {
     id: "F3",
@@ -154,8 +167,7 @@ const LINES: TransitLine[] = [
       "not-my-hometown",
       "sonic-signature",
       "generative-music",
-      "pixel-art-generator",
-      "light-painting",
+      "midi-controller",
       "coral-dreams",
       "photo-td",
     ],

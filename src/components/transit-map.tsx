@@ -117,7 +117,8 @@ export function MapStations({
       {MAP_LINES.flatMap((line) =>
         line.ends.map((end, i) => {
           if (end.atKey) return null;
-          const named = i === line.far;
+          // Far out the names would run into each other, so only the codes stay.
+          const named = i === line.far && view.s >= 0.5;
           const gap = (named ? 16 : 12) * pillScale;
           return (
             <div

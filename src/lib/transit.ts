@@ -81,6 +81,7 @@ const cy = (minY + maxY) / 2;
 const TRUNK = (maxX - minX) / 2 + 56; // trunk lines, from the middle
 const NORTH = minY - 250; // the orbital lines
 const SOUTH = maxY + 250;
+const ARC = NORTH - 150; // Light & LEDs loops over the top, above the north orbital
 
 export const CORE_CENTER: Point = { x: cx, y: cy };
 // What the opening view frames: the key projects, both trunks and the first
@@ -118,7 +119,9 @@ const NODES: Record<string, Point> = {
   // Where the trunks meet the orbitals.
   "claude-video": pt(cx - TRUNK, NORTH),
   "ascii-plots": pt(cx - TRUNK, SOUTH),
-  "light-painting": pt(cx + TRUNK, NORTH),
+  "midi-controller": pt(cx + TRUNK, NORTH),
+  "light-painting": pt(cx + TRUNK, ARC),
+  "pixel-art-generator": pt(cx - TRUNK, ARC),
   "pen-plotter": pt(cx + TRUNK, SOUTH),
   // Where the lines out of the key stations meet the orbitals.
   "live-camera-led": pt(SNAKE.x - (SNAKE.y - NORTH), NORTH),
@@ -155,13 +158,24 @@ type Route = {
 
 const ROUTES: Record<string, Route> = {
   // Trunks.
-  R1: { pts: [NODES["claude-video"], NODES["ascii-plots"]] },
+  R1: { pts: [NODES["pixel-art-generator"], NODES["ascii-plots"]] },
   M3: { pts: [NODES["light-painting"], NODES["pen-plotter"]] },
   // Orbitals.
   F3: { pts: [NODES["live-camera-led"], NODES["photo-td"]], headEnd: ["sw", 150], tailEnd: ["se", 150] },
   F2: { pts: [NODES["pattern-creator"], NODES["light-plot"]], tailEnd: ["ne", 150] },
   // Out of the key stations.
-  T1: { pts: [SNAKE, NODES["live-camera-led"]], head: false },
+  // Out of the LED Snake, across the north orbital, then over the top to meet M3.
+  T1: {
+    pts: [
+      SNAKE,
+      NODES["live-camera-led"],
+      pt(NODES["live-camera-led"].x - (NORTH - ARC), ARC),
+      NODES["pixel-art-generator"],
+      NODES["light-painting"],
+    ],
+    head: false,
+    tail: false,
+  },
   M1: { pts: [BLADE, pt(BLADE.x - FORK, BLADE.y), NODES["pattern-creator"]], head: false },
   M2: { pts: [BLADE, NODES["stratosplash"]], head: false },
   F1: { pts: [PLANET, pt(PLANET.x + FORK, PLANET.y), NODES["photo-td"]], head: false },
