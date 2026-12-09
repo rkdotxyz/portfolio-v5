@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RoleFlip } from "./role-flip";
 import { SoundToggle } from "./sound-toggle";
 import { VersionSwitcher } from "./version-switcher";
 
@@ -13,9 +14,7 @@ export function SiteHeader() {
           >
             rkdotxyz
           </Link>
-          <p className="truncate font-mono text-[10px] uppercase tracking-wide text-muted sm:text-xs sm:tracking-wider">
-            Creative Technologist
-          </p>
+          <RoleFlip className="font-mono text-[10px] uppercase tracking-wide text-muted sm:text-xs sm:tracking-wider" />
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <a
