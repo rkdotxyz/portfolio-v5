@@ -105,6 +105,14 @@ body {
   to { stroke-dashoffset: 0; }
 }
 
+/* The transit map's lines and stations fading in when the layout is chosen. */
+.map-in {
+  animation: map-in 450ms ease-out both;
+}
+@keyframes map-in {
+  from { opacity: 0; }
+}
+
 /* Toast-style panels rising from the canvas toolbar. */
 .toast-in {
   animation: toast-in 180ms ease-out;
@@ -151,6 +159,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .scroll-cue-arrow,
+  .map-in,
   .toast-in,
   .callout-draw,
   .detect-in,

@@ -15,16 +15,22 @@ import { pack } from "@/lib/pack";
 import { play, type SoundName } from "@/lib/sound";
 import { CanvasFilter, CATEGORIES } from "./canvas-filter";
 import { CanvasMinimap, type Rect } from "./canvas-minimap";
+import { MapLegend, MapLines, MapStations } from "./transit-map";
+import { MAP_LINES, RING_CENTER, RING_SIZE, STATION_AT } from "@/lib/transit";
 import { WorkCard, cardHeight, type CalloutDirection } from "./work-card";
 
 type View = { x: number; y: number; s: number };
 type Point = { x: number; y: number };
-type Layout = "scatter" | "grid";
+type Layout = "scatter" | "grid" | "map";
 
 const MIN_SCALE = 0.3;
+// The map is much bigger than the scatter, so it zooms out further.
+const MAP_MIN_SCALE = 0.2;
 const MAX_SCALE = 2.5;
 const GRID = 24;
 const NOTE_HEIGHT = 44;
+// Size of a map station, as the minimap and focus-reveal see it.
+const STATION_BOX = 56;
 // The 2×2 key project cluster at the centre, including the tags above it.
 const CLUSTER = { w: 768, top: -322, bottom: 284 };
 // Masonry layout: uniform column width and gap, in world px.
@@ -121,12 +127,19 @@ export function OpenCanvas() {
   const [layout, setLayout] = useState<Layout>("scatter");
   const [animating, setAnimating] = useState(false);
   const [ready, setReady] = useState(false);
+  // Map layout: the line being followed, and whether the key of lines is open.
+  const [focusLine, setFocusLine] = useState<string | null>(null);
+  const [legendOpen, setLegendOpen] = useState(false);
   // The fitted view the canvas opens on (or was last reset to).
   const [home, setHome] = useState<View>({ x: 0, y: 0, s: 1 });
   const viewRef = useRef(view);
   useEffect(() => {
     viewRef.current = view;
   }, [view]);
+  const layoutRef = useRef<Layout>("scatter");
+  useEffect(() => {
+    layoutRef.current = layout;
+  }, [layout]);
 
   // Active pointers on the background, for panning and pinch-zoom.
   const pointers = useRef(new Map<number, Point>());
@@ -198,6 +211,19 @@ export function OpenCanvas() {
     setHome(fit);
   };
 
+  // Frame the ring of key projects in the middle, with the first stations of
+  // each line peeking in around it as an invitation to pan.
+  const fitMap = (width: number, height: number) => {
+    const fitScene =
+      width < 640
+        ? (width - 32) / RING_SIZE.w
+        : Math.min(width / (RING_SIZE.w + 360), height / (RING_SIZE.h + 160));
+    const s = clamp(fitScene, MAP_MIN_SCALE, 1);
+    const fit = { x: width / 2 - RING_CENTER.x * s, y: height / 2 - RING_CENTER.y * s, s };
+    setView(fit);
+    setHome(fit);
+  };
+
   // Track the canvas size; fit once it is first measured, then reveal.
   useEffect(() => {
     const el = rootRef.current;
@@ -217,7 +243,7 @@ export function OpenCanvas() {
 
   const zoomAt = useCallback((p: Point, factor: number) => {
     setView((v) => {
-      const s = clamp(v.s * factor, MIN_SCALE, MAX_SCALE);
+      const s = clamp(v.s * factor, layoutRef.current === "map" ? MAP_MIN_SCALE : MIN_SCALE, MAX_SCALE);
       const k = s / v.s;
       return { s, x: p.x - (p.x - v.x) * k, y: p.y - (p.y - v.y) * k };
     });
@@ -324,15 +350,27 @@ export function OpenCanvas() {
 
   const center = (): Point => ({ x: size.w / 2, y: size.h / 2 });
 
-  const toggleLayout = () => {
+  const chooseLayout = (next: Layout) => {
+    if (next === layout) return;
     animate();
-    if (layout === "scatter") {
-      setLayout("grid");
-      fitGrid(size.w, grid.width);
-    } else {
-      setLayout("scatter");
-      fitScatter(size.w, size.h);
-    }
+    setLayout(next);
+    setPinnedId(null);
+    setFocusedId(null);
+    if (next === "grid") fitGrid(size.w, grid.width);
+    else if (next === "map") {
+      fitMap(size.w, size.h);
+    } else fitScatter(size.w, size.h);
+  };
+
+  // Pick a line on the map: dim the rest and fly to frame it. Picking it again lets go.
+  const followLine = (id: string | null) => {
+    setFocusLine(id);
+    const line = MAP_LINES.find((l) => l.id === id);
+    if (!line) return;
+    const { x, y, w, h } = line.bounds;
+    animate();
+    const s = clamp(Math.min((size.w - 160) / w, (size.h - 200) / h), MAP_MIN_SCALE, 1);
+    setView({ s, x: size.w / 2 - (x + w / 2) * s, y: size.h / 2 - (y + h / 2) * s });
   };
 
   const toggleCategory = (c: Category) => {
@@ -347,6 +385,12 @@ export function OpenCanvas() {
 
   const reset = () => {
     animate();
+    // On the map, reset only brings the view back to the key projects.
+    if (layout === "map") {
+      setFocusLine(null);
+      fitMap(size.w, size.h);
+      return;
+    }
     setLayout("scatter");
     setPositions(initialPositions());
     setOrder(initialOrder());
@@ -362,11 +406,29 @@ export function OpenCanvas() {
     const item = itemById.get(id)!;
     const w = workById.get(id);
     const inGrid = layout === "grid";
-    const visible = w ? shown.has(w.category) : !(inGrid && id === "note");
-    const pos = inGrid && grid.positions[id] ? grid.positions[id] : positions[id];
-    const width = inGrid && w ? (w.category === "key-project" ? grid.keyWidth : COL) : item.w;
-    const height = w ? cardHeight(w, width) : NOTE_HEIGHT;
-    return { id, w, visible, pos, width, height };
+    const inMap = layout === "map";
+    const station = inMap ? STATION_AT[id] : undefined;
+    const visible = w ? shown.has(w.category) : !((inGrid || inMap) && id === "note");
+    // On the map only the key projects stay cards, at their opening spots;
+    // everything else becomes a station (its card appears when pointed at).
+    const pos = station
+      ? { x: station.x - STATION_BOX / 2, y: station.y - STATION_BOX / 2 }
+      : inMap && w?.category === "key-project"
+        ? { x: w.x ?? 0, y: w.y ?? 0 }
+        : inGrid && grid.positions[id]
+          ? grid.positions[id]
+          : positions[id];
+    const width = station
+      ? STATION_BOX
+      : inGrid && w
+        ? w.category === "key-project"
+          ? grid.keyWidth
+          : COL
+        : item.w;
+    const height = station ? STATION_BOX : w ? cardHeight(w, width) : NOTE_HEIGHT;
+    // The card itself is shown unless the map has turned it into a station.
+    const cardShown = visible && !station && !(inMap && id === "note");
+    return { id, w, visible, cardShown, pos, width, height };
   });
 
   // The visible area in world px, and whether any shown work lies outside it.
@@ -429,7 +491,8 @@ export function OpenCanvas() {
           className={`absolute left-0 top-0 origin-top-left ${ease} ${ready ? "opacity-100" : "opacity-0"}`}
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}
         >
-          {placed.map(({ id, w, visible, pos, width, height }) => {
+          {layout === "map" && <MapLines focus={focusLine} />}
+          {placed.map(({ id, w, cardShown: visible, pos, width, height }) => {
             const draggable = layout === "scatter" && visible;
             const isKey = w?.category === "key-project";
             const pinned = pinnedId === id;
@@ -439,7 +502,7 @@ export function OpenCanvas() {
               x: view.x + (pos.x + width / 2) * view.s > size.w / 2 ? "left" : "right",
               y: view.y + pos.y * view.s < 180 ? "down" : "up",
             };
-            const hidden = layout === "grid" ? "pointer-events-none opacity-0" : "pointer-events-none opacity-10";
+            const hidden = layout !== "scatter" ? "pointer-events-none opacity-0" : "pointer-events-none opacity-10";
             return (
               <div
                 key={id}
@@ -495,8 +558,34 @@ export function OpenCanvas() {
               </div>
             );
           })}
+          {layout === "map" && (
+            <MapStations
+              view={view}
+              size={size}
+              focus={focusLine}
+              shown={shown}
+              activeId={pinnedId ?? focusedId}
+              describe={describe}
+              onOpen={(id) => openProject(id, "mouse")}
+              onFocusStation={(id, x, y) => {
+                setFocusedId(id);
+                // Bring a station focused off screen into view.
+                const sx = x * view.s + view.x;
+                const sy = y * view.s + view.y;
+                if (sx < 80 || sx > size.w - 80 || sy < 80 || sy > size.h - 80) {
+                  animate();
+                  navigate(x, y);
+                }
+              }}
+              onBlurStation={(id) => setFocusedId((f) => (f === id ? null : f))}
+            />
+          )}
         </div>
       </div>
+
+      {layout === "map" && (
+        <MapLegend open={legendOpen} onToggle={() => setLegendOpen((o) => !o)} focus={focusLine} onFocus={followLine} />
+      )}
 
       {/* Bottom left: filter */}
       <div className="absolute bottom-4 left-4 sm:bottom-6 sm:left-6">
@@ -522,13 +611,14 @@ export function OpenCanvas() {
           onPointerDown={(e) => e.stopPropagation()}
           className="flex items-center overflow-hidden rounded-full border border-line bg-surface/90 font-mono text-[11px] backdrop-blur sm:text-xs"
         >
-          <CanvasButton
-            label={layout === "scatter" ? "Arrange in a grid" : "Scatter cards"}
-            pressed={layout === "grid"}
-            sound="arrange"
-            onClick={toggleLayout}
-          >
-            {layout === "scatter" ? <GridIcon /> : <ScatterIcon />}
+          <CanvasButton label="Scatter cards" pressed={layout === "scatter"} sound="arrange" onClick={() => chooseLayout("scatter")}>
+            <ScatterIcon />
+          </CanvasButton>
+          <CanvasButton label="Arrange in a grid" pressed={layout === "grid"} sound="arrange" onClick={() => chooseLayout("grid")}>
+            <GridIcon />
+          </CanvasButton>
+          <CanvasButton label="Show as a transit map" pressed={layout === "map"} sound="arrange" onClick={() => chooseLayout("map")}>
+            <MapIcon />
           </CanvasButton>
           <span aria-hidden className="h-5 w-px bg-line" />
           <CanvasButton label="Zoom out" sound="zoom-out" onClick={() => zoomAt(center(), 1 / 1.2)}>
@@ -568,7 +658,9 @@ function CanvasButton({
       aria-pressed={pressed}
       data-sound={sound}
       onClick={onClick}
-      className="flex h-9 w-9 items-center justify-center text-muted transition-colors hover:bg-line hover:text-foreground"
+      className={`flex h-9 w-9 items-center justify-center transition-colors hover:bg-line hover:text-foreground ${
+        pressed ? "bg-line text-foreground" : "text-muted"
+      }`}
     >
       {children}
     </button>
@@ -592,6 +684,17 @@ function ScatterIcon() {
       <rect x="1.5" y="2" width="5" height="4" transform="rotate(-8 4 4)" />
       <rect x="9" y="1.5" width="5" height="5" transform="rotate(6 11.5 4)" />
       <rect x="4" y="9" width="6" height="5" transform="rotate(-4 7 11.5)" />
+    </svg>
+  );
+}
+
+function MapIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.3">
+      <path d="M1.5 12.5h4l3.5-4.5h5.5M8.5 1.5v7" />
+      <circle cx="5.5" cy="12.5" r="1.5" fill="var(--background)" />
+      <circle cx="9" cy="8" r="1.5" fill="var(--background)" />
+      <circle cx="8.5" cy="2.5" r="1.5" fill="var(--background)" />
     </svg>
   );
 }
