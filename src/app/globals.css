@@ -113,6 +113,42 @@ body {
   from { opacity: 0; translate: 0 8px; }
 }
 
+/* Header role (role-flip.tsx): letters of the outgoing word roll up and out,
+   the incoming word's roll in from below; the slot eases to the new width. */
+.role-flip-slot {
+  transition: width 420ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.role-flip-in {
+  animation: role-flip-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.role-flip-out {
+  animation: role-flip-out 320ms cubic-bezier(0.4, 0, 0.6, 1) both;
+}
+@keyframes role-flip-in {
+  from { opacity: 0; translate: 0 100%; filter: blur(2px); }
+}
+@keyframes role-flip-out {
+  to { opacity: 0; translate: 0 -100%; filter: blur(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still change the words, but as a plain crossfade. */
+  .role-flip-slot {
+    transition: none;
+  }
+  .role-flip-in,
+  .role-flip-out {
+    animation-name: role-flip-fade;
+    animation-delay: 0ms !important;
+  }
+  .role-flip-out {
+    animation-direction: reverse;
+  }
+}
+@keyframes role-flip-fade {
+  from { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scroll-cue-arrow,
   .toast-in,
