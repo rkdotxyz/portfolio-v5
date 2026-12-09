@@ -1,135 +1,174 @@
 /* ------------------------------------------------------------------ *
- *  The map layout: every side project and exploration is a station on
- *  one of these lines; the four key projects sit at the centre, inside
- *  the ring, where every line starts.
+ *  The map layout: what is on the network (lib/transit.ts says where).
  *
- *  A line's `items` run outward from the centre, so put the stations you
- *  want seen first near the start. `port` is where the line leaves the
- *  ring (a compass point), `bend` which way it kinks on the way out.
- *  Monochrome like the rest of the site, so lines differ by how they are
- *  drawn (see `LineStyle`), not by colour.
+ *  Work is grouped into modes (Metro is design, Rail is engineering, and
+ *  so on), each with one or more lines. A project that belongs to more than
+ *  one line is an interchange: list its id on every line it belongs to and
+ *  the lines will meet there. The four key projects are the big
+ *  interchanges beside the middle of the map.
  *
- *  Work that no line lists still appears: it is added to the shortest
- *  line, so a new card never goes missing from the map.
+ *  Lines are laid out by hand in lib/transit.ts, so which ids can be shared
+ *  between which lines is decided there (see `NODES`). To move a plain
+ *  project, just move its id within a line or to another line's list.
+ *
+ *  Monochrome like the rest of the site, so lines are told apart by how
+ *  they are drawn (see `LineStyle`), not by colour.
+ *
+ *  Work that no line lists still appears: it is added to the end of the
+ *  last line below, so a new card never goes missing from the map.
  * ------------------------------------------------------------------ */
 
 import { work } from "./work";
 
-export type LineStyle = "outline" | "dashed" | "dotted" | "ticks" | "dashdot" | "grey" | "thin";
-export type Port = "nw" | "ne" | "e" | "se" | "s" | "sw" | "w" | "n";
+export type LineStyle = "solid" | "outline" | "grey" | "ticks" | "dashdot" | "dashed" | "dotted" | "thin" | "thindash" | "thingrey";
+export type ModeId = "metro" | "rail" | "tram" | "ferry";
+
+export type TransitMode = { id: ModeId; name: string; means: string };
 
 export type TransitLine = {
   id: string;
+  mode: ModeId;
   code: string;
   name: string;
   style: LineStyle;
-  port: Port;
-  bend: 1 | -1;
+  // In order along the line, starting from the end the line is laid out from.
   items: string[];
 };
 
+export const MODES: TransitMode[] = [
+  { id: "metro", name: "Metro", means: "Design" },
+  { id: "rail", name: "Rail", means: "Engineering" },
+  { id: "tram", name: "Tram", means: "Light & projection" },
+  { id: "ferry", name: "Ferry", means: "Media & print" },
+];
+
+// Key projects.
+const SNAKE = "esp32-led-snake";
+const PLANET = "planet-under-pressure";
+const BLADE = "blade-design-system";
+const HEART = "heart-doll";
+
 const LINES: TransitLine[] = [
+  // ---- Metro: design -------------------------------------------------------
   {
-    id: "light",
-    code: "A",
-    name: "Light & LEDs",
-    style: "outline",
-    port: "nw",
-    bend: -1,
-    items: ["audio-reactive", "led-mapping", "live-camera-led", "light-painting", "led-matrix", "oled-art", "oled-hej"],
+    id: "M1",
+    mode: "metro",
+    code: "M1",
+    name: "Systems",
+    style: "solid",
+    items: [BLADE, "keyscout", "token-visualiser", "healthicons", "pattern-creator"],
   },
   {
-    id: "web",
-    code: "B",
-    name: "Web & data",
-    style: "dashed",
-    port: "ne",
-    bend: 1,
+    id: "M2",
+    mode: "metro",
+    code: "M2",
+    name: "Product & UI",
+    style: "outline",
+    items: [BLADE, "ingo-mmt", "ingo-mmt-location", "ingo-mmt-directions", "stratosplash", "mystic-designs"],
+  },
+  {
+    id: "M3",
+    mode: "metro",
+    code: "M3",
+    name: "Physical",
+    style: "grey",
+    items: ["midi-controller", "light-painting", "gesture-bloom", PLANET, HEART, "cad", "pen-plotter"],
+  },
+
+  // ---- Rail: engineering ---------------------------------------------------
+  {
+    id: "R1",
+    mode: "rail",
+    code: "R1",
+    name: "Code & web",
+    style: "ticks",
     items: [
-      "scenic-seats",
       "language-of-gen-z",
-      "mapbox",
-      "middventory",
-      "stratosplash",
-      "data-art",
       "framer-components",
+      "mapbox",
+      "claude-video",
+      "lenscribe",
+      "project-explorer",
+      SNAKE,
+      BLADE,
+      "scenic-seats",
+      "toefl-practice",
+      "ascii-plots",
+      "middventory",
       "site-hero",
     ],
   },
   {
-    id: "ai",
-    code: "C",
-    name: "AI, film & more",
-    style: "grey",
-    port: "e",
-    bend: -1,
-    items: ["claude-video", "lenscribe", "toefl-practice", "not-my-hometown", "mystic-designs", "cad"],
-  },
-  {
-    id: "projection",
-    code: "D",
-    name: "Projection & installations",
-    style: "dotted",
-    port: "se",
-    bend: 1,
-    items: [
-      "conclave",
-      "projection-mapping",
-      "coral-dreams",
-      "projection-car",
-      "gesture-bloom",
-      "projection-ttt",
-      "midi-controller",
-    ],
-  },
-  {
-    id: "plotter",
-    code: "E",
-    name: "Pen plotter",
-    style: "ticks",
-    port: "s",
-    bend: -1,
-    items: ["pen-plotter", "light-plot", "uv-maze", "ascii-plots", "lightscape-plants", "lightscape-steal"],
-  },
-  {
-    id: "systems",
-    code: "F",
-    name: "Design systems & tools",
+    id: "R2",
+    mode: "rail",
+    code: "R2",
+    name: "Electronics",
     style: "dashdot",
-    port: "sw",
-    bend: -1,
-    items: [
-      "pattern-creator",
-      "token-visualiser",
-      "keyscout",
-      "healthicons",
-      "project-explorer",
-      "ingo-mmt",
-      "ingo-mmt-directions",
-      "ingo-mmt-location",
-    ],
+    items: [HEART, "oled-art", "oled-hej", "led-matrix", "light-plot"],
+  },
+
+  // ---- Tram: light & projection --------------------------------------------
+  {
+    id: "T1",
+    mode: "tram",
+    code: "T1",
+    name: "Light & LEDs",
+    style: "dashed",
+    items: [SNAKE, "audio-reactive", "led-mapping", "lightscape-plants", "live-camera-led"],
   },
   {
-    id: "generative",
-    code: "G",
-    name: "Shaders & generative",
+    id: "T2",
+    mode: "tram",
+    code: "T2",
+    name: "Projection",
+    style: "dotted",
+    items: [PLANET, "projection-mapping", "conclave", "projection-ttt", "coral-dreams", "projection-car"],
+  },
+
+  // ---- Ferry: media & print ------------------------------------------------
+  {
+    id: "F1",
+    mode: "ferry",
+    code: "F1",
+    name: "Generative",
     style: "thin",
-    port: "w",
-    bend: 1,
-    items: ["shader", "shader-bands", "force-field", "pixel-art-generator", "sonic-signature", "photo-td", "typography", "generative-music"],
+    items: [PLANET, "shader", "shader-bands", "force-field", "photo-td"],
+  },
+  {
+    id: "F2",
+    mode: "ferry",
+    code: "F2",
+    name: "Print & plot",
+    style: "thindash",
+    items: ["pattern-creator", "stratosplash", "typography", "ascii-plots", "data-art", "lightscape-steal", "uv-maze", "pen-plotter", "light-plot"],
+  },
+  {
+    id: "F3",
+    mode: "ferry",
+    code: "F3",
+    name: "Film & sound",
+    style: "thingrey",
+    items: [
+      "live-camera-led",
+      "claude-video",
+      "not-my-hometown",
+      "sonic-signature",
+      "generative-music",
+      "pixel-art-generator",
+      "light-painting",
+      "coral-dreams",
+      "photo-td",
+    ],
   },
 ];
 
 // Ids of work that exist, so a typo or a removed card above can't leave a ghost station.
-const known = new Set(work.filter((w) => w.category !== "key-project").map((w) => w.id));
+const known = new Set(work.map((w) => w.id));
 
 export const TRANSIT_LINES: TransitLine[] = LINES.map((l) => ({ ...l, items: l.items.filter((id) => known.has(id)) }));
 
 {
   const listed = new Set(TRANSIT_LINES.flatMap((l) => l.items));
-  for (const id of known) {
-    if (listed.has(id)) continue;
-    const shortest = TRANSIT_LINES.reduce((a, b) => (b.items.length < a.items.length ? b : a));
-    shortest.items.push(id);
-  }
+  const last = TRANSIT_LINES.find((l) => l.id === "R1") ?? TRANSIT_LINES[0];
+  for (const id of known) if (!listed.has(id)) last.items.push(id);
 }

@@ -16,7 +16,7 @@ import { play, type SoundName } from "@/lib/sound";
 import { CanvasFilter, CATEGORIES } from "./canvas-filter";
 import { CanvasMinimap, type Rect } from "./canvas-minimap";
 import { MapLegend, MapLines, MapStations } from "./transit-map";
-import { MAP_LINES, RING_CENTER, RING_SIZE, STATION_AT } from "@/lib/transit";
+import { CORE_CENTER, CORE_SIZE, STATION_AT, boundsOfFocus } from "@/lib/transit";
 import { WorkCard, cardHeight, type CalloutDirection } from "./work-card";
 
 type View = { x: number; y: number; s: number };
@@ -25,7 +25,7 @@ type Layout = "scatter" | "grid" | "map";
 
 const MIN_SCALE = 0.3;
 // The map is much bigger than the scatter, so it zooms out further.
-const MAP_MIN_SCALE = 0.2;
+const MAP_MIN_SCALE = 0.3;
 const MAX_SCALE = 2.5;
 const GRID = 24;
 const NOTE_HEIGHT = 44;
@@ -211,15 +211,13 @@ export function OpenCanvas() {
     setHome(fit);
   };
 
-  // Frame the ring of key projects in the middle, with the first stations of
-  // each line peeking in around it as an invitation to pan.
+  // Frame the key projects and the two trunk lines beside them, with the first
+  // stations of every line leaving them peeking in as an invitation to pan.
   const fitMap = (width: number, height: number) => {
     const fitScene =
-      width < 640
-        ? (width - 32) / RING_SIZE.w
-        : Math.min(width / (RING_SIZE.w + 360), height / (RING_SIZE.h + 160));
+      width < 640 ? (width - 32) / (CORE_SIZE.w - 180) : Math.min(width / CORE_SIZE.w, height / CORE_SIZE.h);
     const s = clamp(fitScene, MAP_MIN_SCALE, 1);
-    const fit = { x: width / 2 - RING_CENTER.x * s, y: height / 2 - RING_CENTER.y * s, s };
+    const fit = { x: width / 2 - CORE_CENTER.x * s, y: height / 2 - CORE_CENTER.y * s, s };
     setView(fit);
     setHome(fit);
   };
@@ -362,12 +360,12 @@ export function OpenCanvas() {
     } else fitScatter(size.w, size.h);
   };
 
-  // Pick a line on the map: dim the rest and fly to frame it. Picking it again lets go.
+  // Pick a line (or a whole mode) on the map: dim the rest and fly to frame it.
   const followLine = (id: string | null) => {
     setFocusLine(id);
-    const line = MAP_LINES.find((l) => l.id === id);
-    if (!line) return;
-    const { x, y, w, h } = line.bounds;
+    const box = id ? boundsOfFocus(id) : null;
+    if (!box) return;
+    const { x, y, w, h } = box;
     animate();
     const s = clamp(Math.min((size.w - 160) / w, (size.h - 200) / h), MAP_MIN_SCALE, 1);
     setView({ s, x: size.w / 2 - (x + w / 2) * s, y: size.h / 2 - (y + h / 2) * s });
